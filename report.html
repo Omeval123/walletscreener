@@ -1,0 +1,402 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>WalletScreener — Compliance Report</title>
+  <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+  <style>
+    :root {
+      --navy: #0D1B2A;
+      --navy-mid: #111f30;
+      --navy-light: #162636;
+      --blue: #1D6FA4;
+      --gold: #C9A84C;
+      --gold-light: #e8c86e;
+      --text-muted: #7a9bb8;
+      --text-dim: #4a6a85;
+      --border: rgba(201,168,76,0.18);
+    }
+    *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: 'DM Sans', sans-serif;
+      background: var(--navy);
+      color: #fff;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 40px 20px;
+    }
+    .top-bar {
+      position: fixed; top: 0; left: 0; right: 0;
+      height: 4px;
+      background: linear-gradient(90deg, var(--navy) 0%, var(--blue) 30%, var(--gold) 50%, var(--blue) 70%, var(--navy) 100%);
+      z-index: 100;
+    }
+    .container { width: 100%; max-width: 640px; padding-top: 20px; }
+    .logo-row {
+      text-align: center;
+      margin-bottom: 28px;
+    }
+    .logo {
+      font-family: 'DM Serif Display', serif;
+      font-size: 22px;
+      color: var(--gold);
+      text-decoration: none;
+      display: inline-block;
+    }
+    .logo-sub {
+      font-size: 11px;
+      color: var(--text-dim);
+      letter-spacing: 1px;
+      text-transform: uppercase;
+      margin-top: 4px;
+    }
+    .card {
+      background: var(--navy-mid);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: 0 24px 80px rgba(0,0,0,0.4);
+    }
+    .card-bar {
+      height: 5px;
+      background: linear-gradient(90deg, var(--navy) 0%, var(--blue) 30%, var(--gold) 50%, var(--blue) 70%, var(--navy) 100%);
+    }
+    .card-body { padding: 36px; }
+
+    /* Result banner */
+    .result-banner {
+      border-radius: 10px;
+      padding: 18px 22px;
+      margin-bottom: 28px;
+      display: flex; align-items: center; gap: 14px;
+    }
+    .result-banner.pass {
+      background: rgba(16,185,129,0.1);
+      border: 1px solid rgba(16,185,129,0.35);
+    }
+    .result-banner.fail {
+      background: rgba(239,68,68,0.1);
+      border: 1px solid rgba(239,68,68,0.35);
+    }
+    .result-icon {
+      width: 44px; height: 44px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 20px; font-weight: 700; flex-shrink: 0;
+    }
+    .pass .result-icon { background: rgba(16,185,129,0.2); color: #10b981; }
+    .fail .result-icon { background: rgba(239,68,68,0.2); color: #ef4444; }
+    .result-text-label {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 1.5px; text-transform: uppercase;
+      opacity: 0.6; margin-bottom: 4px;
+    }
+    .result-text-main {
+      font-family: 'DM Serif Display', serif;
+      font-size: 16px; line-height: 1.3;
+    }
+    .pass .result-text-main { color: #10b981; }
+    .fail .result-text-main { color: #ef4444; }
+
+    /* Fields */
+    .fields { margin-bottom: 28px; }
+    .field {
+      display: grid; grid-template-columns: 148px 1fr;
+      gap: 8px; align-items: start;
+      padding: 13px 0;
+      border-bottom: 1px solid rgba(255,255,255,0.05);
+    }
+    .field:last-child { border-bottom: none; }
+    .field-label {
+      font-size: 10px; font-weight: 700;
+      letter-spacing: 1.2px; text-transform: uppercase;
+      color: var(--gold); padding-top: 2px;
+    }
+    .field-value {
+      font-size: 13px; color: #d0e4f0;
+      word-break: break-all; line-height: 1.5;
+    }
+    .field-value.mono {
+      font-family: 'Courier New', monospace;
+      font-size: 12px; color: #a8c4da;
+    }
+    .field-value.danger { color: #ef4444; }
+
+    /* Disclaimer */
+    .disclaimer {
+      background: rgba(29,111,164,0.08);
+      border: 1px solid rgba(29,111,164,0.2);
+      border-radius: 8px;
+      padding: 16px 18px;
+      font-size: 12px; color: var(--text-muted);
+      line-height: 1.7; margin-bottom: 28px;
+    }
+    .disclaimer strong {
+      display: block; margin-bottom: 6px;
+      font-size: 10px; letter-spacing: 1px;
+      text-transform: uppercase; color: #8ab4cc;
+    }
+
+    /* Download button */
+    .download-btn {
+      width: 100%; padding: 16px;
+      background: linear-gradient(135deg, var(--gold), var(--gold-light));
+      color: var(--navy); border: none; border-radius: 10px;
+      font-family: 'DM Sans', sans-serif;
+      font-size: 15px; font-weight: 700; cursor: pointer;
+      transition: opacity 0.2s, transform 0.1s;
+      letter-spacing: 0.2px;
+    }
+    .download-btn:hover { opacity: 0.9; transform: translateY(-1px); }
+    .download-btn:active { transform: translateY(0); }
+    .download-btn:disabled { opacity: 0.5; cursor: not-allowed; transform: none; }
+
+    .ref-footer {
+      text-align: center; margin-top: 20px;
+      font-size: 11px; color: var(--text-dim);
+      letter-spacing: 0.3px;
+    }
+    .ref-footer a { color: var(--text-dim); text-decoration: none; }
+    .ref-footer a:hover { color: var(--text-muted); }
+
+    /* Error state */
+    .error-state {
+      text-align: center; padding: 60px 20px;
+      color: var(--text-muted);
+    }
+    .error-icon { font-size: 40px; margin-bottom: 16px; }
+    .error-title {
+      font-family: 'DM Serif Display', serif;
+      font-size: 22px; margin-bottom: 12px;
+    }
+    .error-msg { font-size: 14px; line-height: 1.7; }
+    .error-msg a { color: var(--gold); }
+  </style>
+</head>
+<body>
+<div class="top-bar"></div>
+
+<div class="container">
+  <div class="logo-row">
+    <a href="/" class="logo">WalletScreener</a>
+    <div class="logo-sub">OFAC Compliance Report</div>
+  </div>
+
+  <div class="card">
+    <div class="card-bar"></div>
+    <div class="card-body" id="cardBody">
+      <!-- Populated by JS -->
+    </div>
+  </div>
+
+  <div class="ref-footer" id="refFooter"></div>
+</div>
+
+<script>
+  const params = new URLSearchParams(window.location.search);
+  const wallet     = decodeURIComponent(params.get('wallet')     || '');
+  const sanctioned = (params.get('sanctioned') || '').toLowerCase();
+  const entity     = decodeURIComponent(params.get('entity')     || '');
+  const currency   = decodeURIComponent(params.get('currency')   || 'N/A');
+  const ref        = decodeURIComponent(params.get('ref')        || '');
+
+  const isSanctioned = sanctioned === 'true' || sanctioned === 'yes';
+  const ts = new Date().toLocaleString('en-US', {
+    year:'numeric', month:'long', day:'numeric',
+    hour:'2-digit', minute:'2-digit', second:'2-digit',
+    timeZoneName:'short'
+  });
+
+  const cardBody = document.getElementById('cardBody');
+
+  if (!wallet && !ref) {
+    cardBody.innerHTML = `
+      <div class="error-state">
+        <div class="error-icon">⚠️</div>
+        <div class="error-title">Report Not Found</div>
+        <div class="error-msg">
+          We couldn't load your report. This may happen if you navigated here directly.<br><br>
+          Please <a href="/">run a new screening</a> or contact us at
+          <a href="mailto:hello@walletscreen.io">hello@walletscreen.io</a>
+          with your reference ID.
+        </div>
+      </div>`;
+  } else {
+    renderReport();
+  }
+
+  function renderReport() {
+    const bannerClass = isSanctioned ? 'fail' : 'pass';
+    const bannerIcon  = isSanctioned ? '✕' : '✓';
+    const bannerText  = isSanctioned
+      ? 'POTENTIAL MATCH — Address Found on OFAC SDN List'
+      : 'PASS — No Match Found on OFAC SDN List';
+
+    const entityRow = (isSanctioned && entity) ? `
+      <div class="field">
+        <div class="field-label">Matched Entity</div>
+        <div class="field-value danger">${escHtml(entity)}</div>
+      </div>` : '';
+
+    cardBody.innerHTML = `
+      <div class="result-banner ${bannerClass}">
+        <div class="result-icon">${bannerIcon}</div>
+        <div>
+          <div class="result-text-label">Screening Result</div>
+          <div class="result-text-main">${bannerText}</div>
+        </div>
+      </div>
+      <div class="fields">
+        <div class="field">
+          <div class="field-label">Reference ID</div>
+          <div class="field-value mono">${escHtml(ref || 'N/A')}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Timestamp</div>
+          <div class="field-value">${ts}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">Wallet Address</div>
+          <div class="field-value mono">${escHtml(wallet || 'N/A')}</div>
+        </div>
+        <div class="field">
+          <div class="field-label">List Screened</div>
+          <div class="field-value">OFAC Specially Designated Nationals (SDN) List</div>
+        </div>
+        ${entityRow}
+      </div>
+      <div class="disclaimer">
+        <strong>Scope &amp; Limitations</strong>
+        This report reflects a point-in-time screening against the OFAC SDN List as updated within the preceding 24 hours. It does not constitute legal advice and should not be relied upon as the sole basis for compliance decisions. WalletScreener makes no warranties regarding completeness or fitness for a particular regulatory purpose. Users are responsible for conducting ongoing due diligence.
+      </div>
+      <button class="download-btn" id="dlBtn" onclick="downloadPDF()">
+        ⬇&nbsp; Download PDF Report
+      </button>`;
+
+    document.getElementById('refFooter').innerHTML =
+      `Ref: ${escHtml(ref || 'N/A')} &nbsp;·&nbsp; <a href="/">walletscreen.io</a>`;
+  }
+
+  function escHtml(s) {
+    return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function downloadPDF() {
+    const btn = document.getElementById('dlBtn');
+    if (!btn) return;
+    btn.disabled = true;
+    btn.textContent = 'Generating PDF…';
+
+    try {
+      const { jsPDF } = window.jspdf;
+      const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+      const W = 210, H = 297;
+
+      // Background
+      doc.setFillColor(13, 27, 42);
+      doc.rect(0, 0, W, H, 'F');
+
+      // Top gradient bar
+      const stops = [
+        [13,27,42],[15,40,65],[20,70,110],[29,111,164],[80,140,180],
+        [140,155,100],[201,168,76],[140,155,100],[80,140,180],
+        [29,111,164],[20,70,110],[15,40,65],[13,27,42]
+      ];
+      const sw = W / stops.length;
+      stops.forEach((c,i) => {
+        doc.setFillColor(...c);
+        doc.rect(i*sw, 0, sw+0.5, 7, 'F');
+      });
+
+      // Logo / header
+      doc.setFont('helvetica','bold');
+      doc.setFontSize(24); doc.setTextColor(201,168,76);
+      doc.text('WalletScreener', W/2, 22, {align:'center'});
+      doc.setFont('helvetica','normal');
+      doc.setFontSize(8.5); doc.setTextColor(100,140,170);
+      doc.text('OFAC SDN SANCTIONS SCREENING REPORT', W/2, 29, {align:'center'});
+      doc.setDrawColor(201,168,76); doc.setLineWidth(0.25);
+      doc.line(20, 33, W-20, 33);
+
+      // Result banner
+      const bY = 40;
+      if (isSanctioned) {
+        doc.setFillColor(70,15,15);
+        doc.roundedRect(20,bY,W-40,22,3,3,'F');
+        doc.setDrawColor(210,50,50); doc.setLineWidth(0.5);
+        doc.roundedRect(20,bY,W-40,22,3,3,'S');
+        doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(239,80,80);
+        doc.text('POTENTIAL MATCH — Address Found on OFAC SDN List', W/2, bY+9, {align:'center'});
+        doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(170,90,90);
+        doc.text('This wallet address has been identified on the OFAC Specially Designated Nationals List.', W/2, bY+16, {align:'center'});
+      } else {
+        doc.setFillColor(8,45,30);
+        doc.roundedRect(20,bY,W-40,22,3,3,'F');
+        doc.setDrawColor(16,155,100); doc.setLineWidth(0.5);
+        doc.roundedRect(20,bY,W-40,22,3,3,'S');
+        doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(16,185,129);
+        doc.text('PASS — No Match Found on OFAC SDN List', W/2, bY+9, {align:'center'});
+        doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(40,130,90);
+        doc.text('No records matching this wallet address were found on the OFAC SDN List.', W/2, bY+16, {align:'center'});
+      }
+
+      // Fields table
+      let y = bY + 30;
+      const rows = [
+        ['REFERENCE ID', ref || 'N/A'],
+        ['TIMESTAMP', ts],
+        ['WALLET ADDRESS', wallet || 'N/A'],
+        ['LIST SCREENED', 'OFAC Specially Designated Nationals (SDN) List'],
+      ];
+      if (isSanctioned && entity) rows.push(['MATCHED ENTITY', entity]);
+
+      rows.forEach(([label, value], i) => {
+        const ry = y + i*17;
+        if (i%2===0) { doc.setFillColor(18,34,52); doc.rect(20,ry-5,W-40,16,'F'); }
+        doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(201,168,76);
+        doc.text(label, 25, ry+3);
+        doc.setFont('helvetica','normal'); doc.setFontSize(9.5);
+        const isEntity = label === 'MATCHED ENTITY';
+        doc.setTextColor(...(isEntity ? [239,80,80] : [210,230,245]));
+        const maxC = 58;
+        const disp = value.length > maxC ? value.slice(0,maxC)+'…' : value;
+        doc.text(disp, 72, ry+3);
+      });
+
+      y += rows.length * 17 + 8;
+
+      // Disclaimer box
+      doc.setFillColor(13,28,46);
+      doc.roundedRect(20,y,W-40,52,3,3,'F');
+      doc.setDrawColor(29,111,164); doc.setLineWidth(0.25);
+      doc.roundedRect(20,y,W-40,52,3,3,'S');
+      doc.setFont('helvetica','bold'); doc.setFontSize(7.5); doc.setTextColor(201,168,76);
+      doc.text('SCOPE & LIMITATIONS', 27, y+9);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(110,155,185);
+      const disc = 'This report reflects a point-in-time screening against the OFAC SDN List as updated within the preceding 24 hours. It does not constitute legal advice and should not be relied upon as the sole basis for compliance decisions. WalletScreener makes no warranties regarding completeness or fitness for a particular regulatory purpose. Users are responsible for conducting ongoing due diligence in accordance with applicable regulations.';
+      doc.text(doc.splitTextToSize(disc, W-55), 27, y+18);
+
+      // Footer
+      doc.setDrawColor(201,168,76); doc.setLineWidth(0.2);
+      doc.line(20, H-16, W-20, H-16);
+      doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(70,100,130);
+      doc.text(`Ref: ${ref||'N/A'}`, 20, H-9);
+      doc.text('walletscreen.io · hello@walletscreen.io', W/2, H-9, {align:'center'});
+      doc.text('Confidential Compliance Document', W-20, H-9, {align:'right'});
+
+      doc.save(`WalletScreener_${ref||'report'}.pdf`);
+    } catch(e) {
+      console.error(e);
+      alert('PDF generation failed. Please contact hello@walletscreen.io');
+    }
+
+    btn.disabled = false;
+    btn.innerHTML = '⬇&nbsp; Download PDF Report';
+  }
+</script>
+</body>
+</html>
